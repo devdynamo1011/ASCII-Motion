@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b10" />
+  <title>ASCII Motion — Video to ASCII Converter</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="ASCII Motion home">
+        <span class="brand-mark">▦</span>
+        <span>ASCII<span class="brand-accent">MOTION</span></span>
+      </a>
+      <span class="top-note"><span class="live-dot"></span> 100% browser-based · Your video stays on your device</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">A CREATIVE VIDEO TOOL</div>
+        <h1>Turn your video into<br /><span>living ASCII art.</span></h1>
+        <p>Upload a clip, tune the characters, preview the result, and export your own ASCII video. No coding needed.</p>
+      </section>
+
+      <section class="workspace">
+        <aside class="panel controls-panel">
+          <div class="panel-heading">
+            <div><span class="step">01</span><h2>Upload video</h2></div>
+            <span class="panel-icon">↥</span>
+          </div>
+          <label class="dropzone" id="dropzone" for="videoInput">
+            <span class="upload-icon">↑</span>
+            <strong>Drop a video here</strong>
+            <span>or <u>browse files</u></span>
+            <small>MP4, WebM, MOV · Browser-supported formats</small>
+          </label>
+          <input id="videoInput" type="file" accept="video/*" hidden />
+          <div class="file-info" id="fileInfo">No video selected yet</div>
+
+          <div class="section-rule"></div>
+          <div class="panel-heading compact">
+            <div><span class="step">02</span><h2>Customize output</h2></div>
+          </div>
+
+          <label class="control-label" for="widthRange"><span>ASCII width</span><output id="widthValue">120 chars</output></label>
+          <input id="widthRange" type="range" min="60" max="220" step="10" value="120" />
+
+          <label class="control-label" for="densityRange"><span>Character density</span><output id="densityValue">Medium</output></label>
+          <input id="densityRange" type="range" min="0" max="4" step="1" value="2" />
+
+          <label class="control-label" for="fpsSelect"><span>Export frame rate</span><output>Lower = smaller file</output></label>
+          <select id="fpsSelect">
+            <option value="12">12 FPS · Retro</option>
+            <option value="15" selected>15 FPS · Balanced</option>
+            <option value="20">20 FPS · Smooth</option>
+            <option value="24">24 FPS · Film</option>
+          </select>
+
+          <label class="control-label" for="colorSelect"><span>Render style</span></label>
+          <select id="colorSelect">
+            <option value="green">Terminal green</option>
+            <option value="white" selected>Classic white</option>
+            <option value="amber">Amber terminal</option>
+            <option value="color">Original colors</option>
+          </select>
+
+          <label class="toggle-row"><span><strong>Invert brightness</strong><small>Dark areas use lighter characters</small></span><input type="checkbox" id="invertToggle" /></label>
+          <label class="toggle-row"><span><strong>Keep original aspect ratio</strong><small>Compensate for tall text characters</small></span><input type="checkbox" id="aspectToggle" checked /></label>
+
+          <button class="primary-btn" id="exportBtn" disabled><span>⇩</span> Export ASCII video</button>
+          <p class="privacy-note">ⓘ Export is rendered locally in your browser. Large videos may take time.</p>
+        </aside>
+
+        <section class="preview-panel">
+          <div class="preview-top">
+            <div><span class="step">03</span><h2>Live preview</h2></div>
+            <div class="preview-status" id="previewStatus"><span class="status-dot"></span> Waiting for video</div>
+          </div>
+          <div class="preview-stage" id="previewStage">
+            <div class="empty-state" id="emptyState">
+              <div class="empty-art">A<span>#</span>8<br />:░<span>@</span>+</div>
+              <h3>Your ASCII canvas awaits</h3>
+              <p>Choose a video to see the transformation.</p>
+            </div>
+            <canvas id="asciiCanvas" hidden></canvas>
+          </div>
+          <div class="preview-controls">
+            <button class="secondary-btn" id="playBtn" disabled>▶ Play</button>
+            <button class="secondary-btn" id="pauseBtn" disabled>Ⅱ Pause</button>
+            <div class="timeline"><span id="currentTime">00:00</span><input type="range" id="seekRange" min="0" max="1000" value="0" disabled /><span id="durationTime">00:00</span></div>
+          </div>
+          <div class="output-details">
+            <div><span class="detail-label">OUTPUT FORMAT</span><strong>WebM video</strong></div>
+            <div><span class="detail-label">RENDER MODE</span><strong>Canvas ASCII</strong></div>
+            <div><span class="detail-label">PROCESSING</span><strong class="local-text">Local / Private</strong></div>
+          </div>
+          <div class="export-progress" id="exportProgress" hidden>
+            <div class="progress-heading"><strong id="progressText">Rendering video…</strong><span id="progressPercent">0%</span></div>
+            <div class="progress-track"><div id="progressBar"></div></div>
+            <small>Keep this tab open until export finishes.</small>
+          </div>
+        </section>
+      </section>
+      <section class="how-it-works">
+        <div class="eyebrow">HOW IT WORKS</div>
+        <div class="steps-grid">
+          <article><span>01</span><h3>Read each frame</h3><p>JavaScript draws your video frames onto a hidden canvas and reads their pixel brightness.</p></article>
+          <article><span>02</span><h3>Map pixels to text</h3><p>Brightness values are converted into characters from dark symbols to lighter ones.</p></article>
+          <article><span>03</span><h3>Render & export</h3><p>The ASCII output is drawn to a canvas and recorded as a downloadable WebM video.</p></article>
+        </div>
+      </section>
+    </main>
+    <footer><span>ASCII MOTION</span><span>Made for curious creators · Open source</span></footer>
+  </div>
+
+  <video id="sourceVideo" playsinline muted hidden></video>
+  <canvas id="frameCanvas" hidden></canvas>
+  <script src="script.js"></script>
+</body>
+</html>
