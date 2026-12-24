@@ -154,10 +154,14 @@ function resize() {
 
     cols = Math.ceil(W / P.cellW);
     rows = Math.ceil(H / P.cellH);
+    
+    imageMode: "contain", // cover, contain, stretch, original
 
-    off.width = cols;
-    off.height = rows;
-
+    imageWidth: 100,  // percentage
+    imageHeight: 100, // percentage
+    
+    orientation: "auto" // auto, portrait, landscape
+    
     if (img.complete && img.naturalWidth) {
         prepareImage();
     }
