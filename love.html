@@ -1,0 +1,662 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>ASCII Love Motion</title>
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+}
+
+canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+}
+
+/* UPLOAD BUTTON */
+
+#upload {
+    display: none;
+}
+
+#uploadBtn {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+
+    font: 11px Arial;
+    color: #aaa;
+
+    background: rgba(20, 20, 20, 0.5);
+
+    padding: 6px 10px;
+    border-radius: 20px;
+
+    cursor: pointer;
+    opacity: 0.3;
+
+    transition: 0.3s;
+}
+
+#uploadBtn:hover {
+    opacity: 1;
+    color: white;
+}
+
+</style>
+</head>
+
+<body>
+
+<input type="file" id="upload" accept="image/*">
+<label for="upload" id="uploadBtn">＋ Photo</label>
+
+<canvas id="canvas"></canvas>
+
+<script>
+
+// ========================================
+// CONFIGURATION
+// ========================================
+
+const P = {
+
+    image: "photo/dummy.jpg",
+
+    cellWidth: 9,
+    cellHeight: 13,
+
+    fps: 30,
+
+    brightness: 1.15,
+    contrast: 1.2,
+
+    color: true,
+
+    background: "#000000",
+
+    // ASCII character density
+    chars: " .,:;!|iIlL1tfrxnvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+
+    // Romantic words and symbols
+    loveChars: [
+        "♥",
+        "♡",
+        "*",
+        "+",
+        "LOVE",
+        "SORRY",
+        "I LOVE YOU",
+        "Te amo",
+        "Je t'aime",
+        "愛してる",
+        "사랑해",
+        "मैं तुमसे प्यार करता हूँ"
+    ],
+
+    wordChance: 0.025,
+
+    wordOpacity: 0.75,
+
+    // Ripple
+    rippleSpeed: 420,
+    rippleWidth: 75,
+    rippleStrength: 18,
+
+    // Character waves
+    waveStrength: 0.6,
+    waveSpeed: 1.5,
+
+    // Colors
+    colorA: [255, 70, 130],
+    colorB: [255, 180, 220],
+
+    // Glow
+    glow: true,
+    glowAmount: 8
+
+};
+
+
+// ========================================
+// CANVAS
+// ========================================
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const img = new Image();
+
+let W = 0;
+let H = 0;
+
+let cols = 0;
+let rows = 0;
+
+let time = 0;
+
+let ripples = [];
+
+let words = [];
+
+
+// ========================================
+// OFFSCREEN CANVAS
+// ========================================
+
+const off = document.createElement("canvas");
+
+const octx = off.getContext("2d", {
+    willReadFrequently: true
+});
+
+let imageData;
+
+
+// ========================================
+// RESIZE
+// ========================================
+
+function resize() {
+
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    canvas.width = W;
+    canvas.height = H;
+
+    cols = Math.ceil(W / P.cellWidth);
+    rows = Math.ceil(H / P.cellHeight);
+
+    off.width = cols;
+    off.height = rows;
+
+    octx.drawImage(img, 0, 0, cols, rows);
+
+    imageData = octx.getImageData(
+        0,
+        0,
+        cols,
+        rows
+    );
+
+}
+
+window.addEventListener("resize", resize);
+
+
+// ========================================
+// IMAGE LOAD
+// ========================================
+
+img.onload = () => {
+
+    resize();
+
+    initWords();
+
+};
+
+img.src = P.image;
+
+
+// ========================================
+// IMAGE UPLOAD
+// ========================================
+
+document.getElementById("upload").addEventListener("change", e => {
+
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    const url = URL.createObjectURL(file);
+
+    img.onload = () => {
+
+        resize();
+
+        initWords();
+
+        URL.revokeObjectURL(url);
+
+    };
+
+    img.src = url;
+
+});
+
+
+// ========================================
+// ROMANTIC WORDS
+// ========================================
+
+function initWords() {
+
+    const phrases = [
+
+        "I LOVE YOU",
+        "LOVE",
+        "SORRY",
+        "♥",
+        "♡",
+        "Te amo",
+        "Je t'aime",
+        "愛してる",
+        "사랑해",
+        "I MISS YOU",
+        "FOREVER"
+
+    ];
+
+    words = [];
+
+    for (let i = 0; i < 40; i++) {
+
+        words.push({
+
+            text: phrases[
+                Math.floor(Math.random() * phrases.length)
+            ],
+
+            x: Math.random() * W,
+
+            y: Math.random() * H,
+
+            speed: 5 + Math.random() * 15,
+
+            alpha: 0.15 + Math.random() * 0.6,
+
+            size: 10 + Math.random() * 8,
+
+            phase: Math.random() * Math.PI * 2
+
+        });
+
+    }
+
+}
+
+
+// ========================================
+// MOUSE RIPPLE
+// ========================================
+
+canvas.addEventListener("click", e => {
+
+    ripples.push({
+
+        x: e.clientX,
+
+        y: e.clientY,
+
+        radius: 0,
+
+        strength: P.rippleStrength,
+
+        life: 1
+
+    });
+
+});
+
+
+// ========================================
+// RIPPLE DISTORTION
+// ========================================
+
+function getRipple(x, y) {
+
+    let dx = 0;
+    let dy = 0;
+
+    for (const r of ripples) {
+
+        const rx = x - r.x;
+        const ry = y - r.y;
+
+        const dist = Math.sqrt(rx * rx + ry * ry);
+
+        const diff = dist - r.radius;
+
+        if (Math.abs(diff) < P.rippleWidth) {
+
+            const force =
+                Math.sin(diff * 0.12) *
+                r.strength *
+                Math.exp(
+                    -(diff * diff) /
+                    (P.rippleWidth * P.rippleWidth)
+                );
+
+            if (dist > 0) {
+
+                dx += (rx / dist) * force;
+                dy += (ry / dist) * force;
+
+            }
+
+        }
+
+    }
+
+    return {
+        dx,
+        dy
+    };
+
+}
+
+
+// ========================================
+// PIXEL SAMPLING
+// ========================================
+
+function getBrightness(x, y) {
+
+    x = Math.max(0, Math.min(cols - 1, Math.floor(x)));
+    y = Math.max(0, Math.min(rows - 1, Math.floor(y)));
+
+    const index = (y * cols + x) * 4;
+
+    const d = imageData.data;
+
+    let r = d[index];
+    let g = d[index + 1];
+    let b = d[index + 2];
+
+    let brightness =
+        (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+
+    brightness *= P.brightness;
+
+    brightness =
+        (brightness - 0.5) * P.contrast + 0.5;
+
+    brightness =
+        Math.max(0, Math.min(1, brightness));
+
+    return {
+        brightness,
+        r,
+        g,
+        b
+    };
+
+}
+
+
+// ========================================
+// CHARACTER SELECT
+// ========================================
+
+function getChar(brightness, x, y) {
+
+    const wave =
+        Math.sin(
+            time * P.waveSpeed +
+            x * 0.03 +
+            y * 0.02
+        ) * P.waveStrength;
+
+    brightness += wave * 0.03;
+
+    brightness =
+        Math.max(0, Math.min(1, brightness));
+
+    const index = Math.floor(
+        brightness * (P.chars.length - 1)
+    );
+
+    return P.chars[index];
+
+}
+
+
+// ========================================
+// COLOR
+// ========================================
+
+function getColor(brightness, x, y) {
+
+    const pulse =
+        (Math.sin(
+            time * 2 +
+            x * 0.03 +
+            y * 0.02
+        ) + 1) / 2;
+
+    const mix =
+        brightness * 0.6 +
+        pulse * 0.4;
+
+    const a = P.colorA;
+    const b = P.colorB;
+
+    const r = a[0] + (b[0] - a[0]) * mix;
+
+    const g = a[1] + (b[1] - a[1]) * mix;
+
+    const bl = a[2] + (b[2] - a[2]) * mix;
+
+    return `rgb(${r},${g},${bl})`;
+
+}
+
+
+// ========================================
+// DRAW ASCII IMAGE
+// ========================================
+
+function drawAscii() {
+
+    ctx.fillStyle = P.background;
+
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.font =
+        `${P.cellHeight}px monospace`;
+
+    ctx.textBaseline = "top";
+
+    for (let y = 0; y < rows; y++) {
+
+        for (let x = 0; x < cols; x++) {
+
+            const waveX =
+                Math.sin(time * 1.5 + y * 0.1) * 0.5;
+
+            const waveY =
+                Math.cos(time * 1.2 + x * 0.1) * 0.5;
+
+            const ripple = getRipple(
+                x * P.cellWidth,
+                y * P.cellHeight
+            );
+
+            const sx =
+                x + waveX + ripple.dx / P.cellWidth;
+
+            const sy =
+                y + waveY + ripple.dy / P.cellHeight;
+
+            const pixel = getBrightness(sx, sy);
+
+            if (pixel.brightness < 0.08) {
+                continue;
+            }
+
+            const char = getChar(
+                pixel.brightness,
+                x,
+                y
+            );
+
+            ctx.fillStyle = P.color
+                ? getColor(pixel.brightness, x, y)
+                : "#ffffff";
+
+            if (P.glow) {
+
+                ctx.shadowColor = ctx.fillStyle;
+
+                ctx.shadowBlur = P.glowAmount;
+
+            } else {
+
+                ctx.shadowBlur = 0;
+
+            }
+
+            ctx.fillText(
+                char,
+                x * P.cellWidth,
+                y * P.cellHeight
+            );
+
+        }
+
+    }
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// ========================================
+// FLOATING ROMANTIC WORDS
+// ========================================
+
+function drawWords() {
+
+    for (const w of words) {
+
+        w.y -= w.speed / 60;
+
+        w.x += Math.sin(time + w.phase) * 0.3;
+
+        if (w.y < -50) {
+
+            w.y = H + 50;
+
+            w.x = Math.random() * W;
+
+        }
+
+        ctx.globalAlpha = w.alpha;
+
+        ctx.font =
+            `${w.size}px monospace`;
+
+        ctx.fillStyle = "#ff8fba";
+
+        ctx.shadowColor = "#ff3388";
+
+        ctx.shadowBlur = 10;
+
+        ctx.fillText(
+            w.text,
+            w.x,
+            w.y
+        );
+
+    }
+
+    ctx.globalAlpha = 1;
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+// ========================================
+// RIPPLE UPDATE
+// ========================================
+
+function updateRipples(dt) {
+
+    for (const r of ripples) {
+
+        r.radius += P.rippleSpeed * dt;
+
+        r.strength *= 0.985;
+
+        r.life -= dt * 0.3;
+
+    }
+
+    ripples = ripples.filter(
+        r => r.life > 0
+    );
+
+}
+
+
+// ========================================
+// MAIN LOOP
+// ========================================
+
+let lastTime = 0;
+
+function animate(timestamp = 0) {
+
+    requestAnimationFrame(animate);
+
+    const dt = Math.min(
+        (timestamp - lastTime) / 1000,
+        0.05
+    );
+
+    if (timestamp - lastTime < 1000 / P.fps) {
+        return;
+    }
+
+    lastTime = timestamp;
+
+    time += dt;
+
+    updateRipples(dt);
+
+    drawAscii();
+
+    drawWords();
+
+}
+
+
+// ========================================
+// START
+// ========================================
+
+img.onload = () => {
+
+    resize();
+
+    initWords();
+
+    animate();
+
+};
+
+img.src = P.image;
+
+</script>
+
+</body>
+</html>
